@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Álbum de Fotos con Subida</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #f8f9fa;
+        }
+        
+        .photo-card {
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .photo-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .photo-card .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: rgba(239, 68, 68, 0.8);
+            color: white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+            cursor: pointer;
+        }
+        
+        .photo-card:hover .delete-btn {
+            opacity: 1;
+        }
+        
+        .fullscreen-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .fullscreen-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .fullscreen-image {
+            max-width: 90%;
+            max-height: 80%;
+            object-fit: contain;
+            margin-bottom: 1rem;
+        }
+        
+        #uploadOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        #uploadOverlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .upload-box {
+            background: white;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        #uploadPreview {
+            max-width: 100%;
+            max-height: 200px;
+            display: none;
+            margin-top: 1rem;
+            border-radius: 0.25rem;
+        }
+        
+        #fileList {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 1rem;
+            border: 1px dashed #ddd;
+            padding: 1rem;
+            border-radius: 0.25rem;
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <header class="bg-gradient-to-r from-purple-600 to-blue-500 text-white py-12 px-4 text-center">
+        <h1 class="text-4xl md:text-5xl font-bold mb-4">Álbum de Fotos Digital</h1>
+        <p class="text-xl opacity-90 max-w-2xl mx-auto">
+            Comparte y guarda tus momentos especiales
+        </p>
+        <button id="uploadBtn" class="mt-6 bg-white text-blue-600 hover:bg-gray-100 font-medium py-2 px-6 rounded-md transition duration-300 shadow-md">
+            Subir Fotos
+        </button>
+    </header>
+
+    <main class="container mx-auto px-4 py-12">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800">Mis Fotos</h2>
+            <div class="relative">
+                <select id="categoryFilter" class="appearance-none bg-white border border-gray-300 rounded-md px-4 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="all">Todas las categorías</option>
+                    <option value="nature">Naturaleza</option>
+                    <option value="travel">Viajes</option>
+                    <option value="family">Familia</option>
+                    <option value="events">Eventos</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="photoGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <!-- Fotos se agregarán dinámicamente aquí -->
+        </div>
+
+        <div id="emptyState" class="text-center py-12">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+            <h3 class="mt-2 text-lg font-medium text-gray-900">No hay fotos aún</h3>
+            <p class="mt-1 text-gray-500">Sube tus primeras fotos usando el botón de arriba.</p>
+        </div>
+    </main>
+
+    <!-- Overlay para vista en pantalla completa -->
+    <div class="fullscreen-overlay" id="fullscreenOverlay" onclick="hideFullscreen()">
+        <img id="fullscreenImage" src="" alt="Imagen en pantalla completa" class="fullscreen-image" onerror="this.src='https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/084c5c43-5d7c-41df-bd5e-a3429bcde177.png'">
+        <div class="text-white text-center">
+            <p id="fullscreenTitle" class="text-xl font-semibold"></p>
+            <p id="fullscreenDate" class="text-gray-300"></p>
+        </div>
+    </div>
+
+    <!-- Overlay para subida de fotos -->
+    <div id="uploadOverlay">
+        <div class="upload-box">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold">Subir nuevas fotos</h3>
+                <button id="closeUpload" class="text-gray-500 hover:text-gray-700">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <form id="uploadForm">
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-medium mb-2" for="photoTitle">Título de la foto</label>
+                    <input type="text" id="photoTitle" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-medium mb-2" for="photoCategory">Categoría</label>
+                    <select id="photoCategory" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="nature">Naturaleza</option>
+                        <option value="travel">Viajes</option>
+                        <option value="family">Familia</option>
+                        <option value="events">Eventos</option>
+                    </select>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-medium mb-2" for="photoDate">Fecha</label>
+                    <input type="date" id="photoDate" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-medium mb-2" for="photoFile">Seleccionar foto</label>
+                    <div class="flex items-center justify-center w-full">
+                        <label for="photoFile" class="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
+                            <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                <svg class="w-8 h-8 mb-4 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 16">
+                                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"/>
+                                </svg>
+                                <p class="mb-2 text-sm text-gray-500"><span class="font-semibold">Click para subir</span> o arrastra y suelta</p>
+                                <p class="text-xs text-gray-500">PNG, JPG o JPEG (MAX. 5MB)</p>
+                            </div>
+                            <input id="photoFile" type="file" class="hidden" accept="image/*" />
+                        </label>
+                    </div>
+                    <img id="uploadPreview" class="w-full" src="" alt="Vista previa de la imagen" onerror="this.style.display='none'" src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/8f43dad0-be8f-49de-978d-9c47e47d123c.png">
+                </div>
+                
+                <div id="fileList"></div>
+                
+                <div class="flex justify-end space-x-3">
+                    <button type="button" id="cancelUpload" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="submitUpload" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50" disabled>
+                        Subir foto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer class="bg-gray-800 text-white py-8 text-center">
+        <div class="container mx-auto px-4">
+            <p>© 2023 Álbum de Fotos Digital. Todos los derechos reservados.</p>
+            <div class="flex justify-center space-x-4 mt-4">
+                <a href="#" class="hover:text-blue-300">Privacidad</a>
+                <a href="#" class="hover:text-blue-300">Términos</a>
+                <a href="#" class="hover:text-blue-300">Contacto</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Datos iniciales con algunas fotos de ejemplo
+        const samplePhotos = [
+            {
+                id: 1,
+                title: "Atardecer en las montañas",
+                date: "2023-08-15",
+                category: "nature",
+                url: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/24c107c0-3765-484c-bf6e-5a625ec344a2.png",
+                color: "blue"
+            },
+            {
+                id: 2,
+                title: "Pueblo costero",
+                date: "2023-07-22",
+                category: "travel",
+                url: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/a79ffe4d-ea25-4c5a-b324-99e035aac97f.png",
+                color: "green"
+            },
+            {
+                id: 3,
+                title: "Reunión familiar",
+                date: "2023-06-30",
+                category: "family",
+                url: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/8525d1fa-1736-448d-8ec4-729f219a66b0.png",
+                color: "yellow"
+            },
+            {
+                id: 4,
+                title: "Festival de música",
+                date: "2023-05-12",
+                category: "events",
+                url: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/0b17d491-c043-4b2f-acf8-94e4db6c1881.png",
+                color: "purple"
+            }
+        ];
+        
+        let photos = JSON.parse(localStorage.getItem('photos')) || samplePhotos;
+        let nextId = photos.length > 0 ? Math.max(...photos.map(p => p.id)) + 1 : 1;
+        
+        // Elementos del DOM
+        const photoGrid = document.getElementById('photoGrid');
+        const emptyState = document.getElementById('emptyState');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadOverlay = document.getElementById('uploadOverlay');
+        const closeUpload = document.getElementById('closeUpload');
+        const cancelUpload = document.getElementById('cancelUpload');
+        const uploadForm = document.getElementById('uploadForm');
+        const photoFile = document.getElementById('photoFile');
+        const uploadPreview = document.getElementById('uploadPreview');
+        const submitUpload = document.getElementById('submitUpload');
+        const fileList = document.getElementById('fileList');
+        const fullscreenOverlay = document.getElementById('fullscreenOverlay');
+        const fullscreenImage = document.getElementById('fullscreenImage');
+        const fullscreenTitle = document.getElementById('fullscreenTitle');
+        const fullscreenDate = document.getElementById('fullscreenDate');
+        
+        // Mostrar fotos en la cuadrícula
+        function renderPhotos(filter = 'all') {
+            photoGrid.innerHTML = '';
+            
+            const filteredPhotos = filter === 'all' 
+                ? photos 
+                : photos.filter(photo => photo.category === filter);
+            
+            if (filteredPhotos.length === 0) {
+                emptyState.style.display = 'block';
+                photoGrid.style.display = 'none';
+            } else {
+                emptyState.style.display = 'none';
+                photoGrid.style.display = 'grid';
+                
+                filteredPhotos.forEach(photo => {
+                    const photoCard = document.createElement('div');
+                    photoCard.className = 'photo-card bg-white';
+                    photoCard.setAttribute('data-id', photo.id);
+                    
+                    const formattedDate = new Date(photo.date).toLocaleDateString('es-ES', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    });
+                    
+                    // Mapear colores de categoría
+                    const categoryColors = {
+                        nature: 'blue',
+                        travel: 'green',
+                        family: 'yellow',
+                        events: 'purple'
+                    };
+                    
+                    const categoryText = {
+                        nature: 'Naturaleza',
+                        travel: 'Viajes',
+                        family: 'Familia',
+                        events: 'Eventos'
+                    };
+                    
+                    photoCard.innerHTML = `
+                        <div onclick="showFullscreen('${photo.url}', '${photo.title}', '${formattedDate}')">
+                            <img src="${photo.url}" alt="${photo.title}" class="w-full h-48 object-cover">
+                            <div class="p-4">
+                                <h3 class="font-semibold text-gray-800">${photo.title}</h3>
+                                <p class="text-gray-600 text-sm mt-1">${formattedDate}</p>
+                                <div class="flex items-center mt-3">
+                                    <span class="inline-block w-3 h-3 rounded-full bg-${categoryColors[photo.category]}-500 mr-2"></span>
+                                    <span class="text-xs text-gray-500">${categoryText[photo.category]}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="delete-btn" onclick="deletePhoto(${photo.id}, event)">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </div>
+                    `;
+                    
+                    photoGrid.appendChild(photoCard);
+                });
+            }
+        }
+        
+        // Mostrar foto en pantalla completa
+        window.showFullscreen = function(url, title, date) {
+            fullscreenImage.src = url;
+            fullscreenTitle.textContent = title;
+            fullscreenDate.textContent = date;
+            fullscreenOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+        
+        // Ocultar pantalla completa
+        function hideFullscreen() {
+            fullscreenOverlay.classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+        
+        // Eliminar foto
+        window.deletePhoto = function(id, event) {
+            event.stopPropagation();
+            if (confirm('¿Estás seguro de que quieres eliminar esta foto?')) {
+                photos = photos.filter(photo => photo.id !== id);
+                savePhotos();
+                renderPhotos(categoryFilter.value);
+            }
+        }
+        
+        // Guardar fotos en localStorage
+        function savePhotos() {
+            localStorage.setItem('photos', JSON.stringify(photos));
+        }
+        
+        // Configurar el filtro de categoría
+        categoryFilter.addEventListener('change', () => {
+            renderPhotos(categoryFilter.value);
+        });
+        
+        // Mostrar el modal de subida
+        uploadBtn.addEventListener('click', () => {
+            uploadOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        
+        // Ocultar el modal de subida
+        function hideUpload() {
+            uploadOverlay.classList.remove('active');
+            uploadForm.reset();
+            uploadPreview.src = '';
+            uploadPreview.style.display = 'none';
+            submitUpload.disabled = true;
+            document.body.style.overflow = 'auto';
+        }
+        
+        closeUpload.addEventListener('click', hideUpload);
+        cancelUpload.addEventListener('click', hideUpload);
+        
+        // Vista previa de la imagen subida
+        photoFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                if (file.size > 5 * 1024 * 1024) {
+                    alert('El archivo es demasiado grande. El tamaño máximo es 5MB.');
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    uploadPreview.src = event.target.result;
+                    uploadPreview.style.display = 'block';
+                    submitUpload.disabled = false;
+                    
+                    // Mostrar información del archivo
+                    fileList.innerHTML = `
+                        <div class="text-sm">
+                            <p><strong>Nombre:</strong> ${file.name}</p>
+                            <p><strong>Tamaño:</strong> ${(file.size / 1024).toFixed(2)} KB</p>
+                            <p><strong>Tipo:</strong> ${file.type}</p>
+                        </div>
+                    `;
+                    fileList.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // Manejar el envío del formulario
+        uploadForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const title = document.getElementById('photoTitle').value.trim();
+            const category = document.getElementById('photoCategory').value;
+            const date = document.getElementById('photoDate').value || new Date().toISOString().split('T')[0];
+            
+            if (!title) {
+                alert('Por favor ingresa un título para la foto');
+                return;
+            }
+            
+            if (!photoFile.files[0]) {
+                alert('Por favor selecciona una foto');
+                return;
+            }
+            
+            // En una aplicación real, aquí enviarías la foto a un servidor
+            // Para este ejemplo, simulamos la subida
+            
+            const newPhoto = {
+                id: nextId++,
+                title: title,
+                date: date,
+                category: category,
+                url: uploadPreview.src,
+                color: {
+                    nature: 'blue',
+                    travel: 'green',
+                    family: 'yellow',
+                    events: 'purple'
+                }[category]
+            };
+            
+            photos.push(newPhoto);
+            savePhotos();
+            renderPhotos(categoryFilter.value);
+            hideUpload();
+            
+            // Mostrar mensaje de éxito
+            alert('¡Foto subida con éxito!');
+        });
+        
+        // Cerrar con la tecla ESC
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                if (fullscreenOverlay.classList.contains('active')) {
+                    hideFullscreen();
+                } else if (uploadOverlay.classList.contains('active')) {
+                    hideUpload();
+                }
+            }
+        });
+        
+        // Inicializar la galería
+        document.addEventListener('DOMContentLoaded', () => {
+            renderPhotos('all');
+        });
+    </script>
+</body>
+</html>
+
